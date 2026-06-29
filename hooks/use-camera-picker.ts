@@ -76,9 +76,9 @@ export function useCameraPicker(options: CameraPickerOptions = {}) {
       }
 
       // This would launch camera on native
-      // For web/demo, return mock data
-      const mockUri = "file:///mock/photo.jpg";
-      return await processImage(mockUri, "photo.jpg");
+      // For web/demo, show error message
+      setError("Camera is not available in this environment. Please use a real device or simulator.");
+      return null;
     } catch (err: any) {
       const errorMessage = err?.message || "Failed to pick from camera";
       setError(errorMessage);
@@ -105,9 +105,9 @@ export function useCameraPicker(options: CameraPickerOptions = {}) {
       }
 
       // This would launch image picker on native
-      // For web/demo, return mock data
-      const mockUri = "file:///mock/image.jpg";
-      return await processImage(mockUri, "image.jpg");
+      // For web/demo, show error message
+      setError("Image picker is not available in this environment. Please use a real device or simulator.");
+      return null;
     } catch (err: any) {
       const errorMessage = err?.message || "Failed to pick from library";
       setError(errorMessage);
