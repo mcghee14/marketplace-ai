@@ -458,6 +458,280 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 export type InsertApiKey = typeof apiKeys.$inferInsert;
 
 // ============================================================================
+// MULTI-CHANNEL CROSS-LISTING
+// ============================================================================
+
+/**
+ * Platform connections
+ * Stores OAuth credentials and connection status for each marketplace
+ */
+export const platformConnections = mysqlTable(
+  "platform_connections",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("userId").notNull(),
+    /** Platform slug: 'ebay', 'etsy', 'mercari', 'poshmark', 'vinted' */
+    platform: varchar("platform", { length: 64 }).notNull(),
+    /** Account name/username on the platform */
+    accountName: varchar("accountName", { length: 255 }),
+    /** Account ID from platform (e.g., eBay seller ID) */
+    accountId: varchar("accountId", { length: 255 }),
+    /** Encrypted OAuth access token */
+    accessToken: text("accessToken").notNull(),
+    /** Encrypted OAuth refresh token */
+    refreshToken: text("refreshToken"),
+    /** Token expiration timestamp */
+    tokenExpiresAt: timestamp("tokenExpiresAt"),
+    /** OAuth scope granted */
+    scope: text("scope"),
+    /** Connection status: 'active', 'inactive', 'error', 'expired' */
+    status: mysqlEnum("status", ["active", "inactive", "error", "expired"])
+      .default("active")
+      .notNull(),
+    /** Last successful sync timestamp */
+    lastSyncedAt: timestamp("lastSyncedAt"),
+    /** Last sync error message */
+    lastSyncError: text("lastSyncError"),
+    /** Sync status: 'idle', 'syncing', 'error' */
+    syncStatus: mysqlEnum("syncStatus", ["idle", "syncing", "error"])
+      .default("idle")
+      .notNull(),
+    /** Platform-specific metadata (JSON) */
+    metadata: json("metadata"),
+    /** Whether this connection is active */
+    isActive: boolean("isActive").default(true).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    userIdIdx: index("user_id_idx").on(table.userId),
+    platformIdx: index("platform_idx").on(table.platform),
+    userPlatformIdx: index("user_platform_idx").on(table.userId, table.platform),
+    statusIdx: index("status_idx").on(table.status),
+  })
+);
+
+export type PlatformConnection = typeof platformConnections.$inferSelect;
+export type InsertPlatformConnection = typeof platformConnections.$inferInsert;
+
+/**
+ * Platform listings
+ * Tracks listings across different platforms for each product
+ */
+export const platformListings = mysqlTable(
+  "platform_listings",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    productId: int("productId").notNull(),
+    connectionId: int("connectionId").notNull(),
+    /** Platform slug */
+    platform: varchar("platform", { length: 64 }).notNull(),
+    /** Platform-specific listing ID */
+    platformListingId: varchar("platformListingId", { length: 255 }).notNull(),
+    /** Direct URL to listing on platform */
+    platformUrl: varchar("platformUrl", { length: 512 }),
+    /** Listing title (platform-specific) */
+    title: varchar("title", { length: 500 }).notNull(),
+    /** Listing description (platform-specific) */
+    description: text("description"),
+    /** Price on this platform */
+    price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+    /** Quantity available on this platform */
+    quantity: int("quantity").default(1).notNull(),
+    /** Listing status: 'active', 'sold', 'delisted', 'error', 'pending' */
+    status: mysqlEnum("status", ["active", "sold", "delisted", "error", "pending"])
+      .default("pending")
+      .notNull(),
+    /** Platform-specific category/condition */
+    platformCategory: varchar("platformCategory", { length: 255 }),
+    /** When listing was published on platform */
+    publishedAt: timestamp("publishedAt"),
+    /** When listing was sold */
+    soldAt: timestamp("soldAt"),
+    /** Last time this listing was synced */
+    lastSyncedAt: timestamp("lastSyncedAt"),
+    /** Error message if sync failed */
+    syncError: text("syncError"),
+    /** Platform-specific metadata (JSON) */
+    metadata: json("metadata"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    productIdIdx: index("product_id_idx").on(table.productId),
+    connectionIdIdx: index("connection_id_idx").on(table.connectionId),
+    platformIdx: index("platform_idx").on(table.platform),
+    statusIdx: index("status_idx").on(table.status),
+    platformListingIdIdx: index("platform_listing_id_idx").on(table.platformListingId),
+  })
+);
+
+export type PlatformListing = typeof platformListings.$inferSelect;
+export type InsertPlatformListing = typeof platformListings.$inferInsert;
+
+/**
+ * Cross-listing configurations
+ * Stores which platforms a product should be listed on
+ */
+export const crossListingConfigs = mysqlTable(
+  "cross_listing_configs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    productId: int("productId").notNull().unique(),
+    userId: int("userId").notNull(),
+    /** Platforms to list on (JSON array) */
+    platforms: json("platforms").notNull(), // ['ebay', 'etsy', 'mercari']
+    /** Whether to sync inventory across platforms */
+    syncInventory: boolean("syncInventory").default(true).notNull(),
+    /** Whether to auto-delist when sold out */
+    autoDelistWhenSoldOut: boolean("autoDelistWhenSoldOut").default(true).notNull(),
+    /** Price adjustment per platform (JSON) */
+    priceAdjustments: json("priceAdjustments"), // { 'ebay': 1.1, 'etsy': 0.95 }
+    /** Description template per platform (JSON) */
+    descriptionTemplates: json("descriptionTemplates"),
+    /** Whether cross-listing is enabled */
+    isEnabled: boolean("isEnabled").default(true).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    productIdIdx: index("product_id_idx").on(table.productId),
+    userIdIdx: index("user_id_idx").on(table.userId),
+  })
+);
+
+export type CrossListingConfig = typeof crossListingConfigs.$inferSelect;
+export type InsertCrossListingConfig = typeof crossListingConfigs.$inferInsert;
+
+/**
+ * Platform sync logs
+ * Audit trail for all sync operations
+ */
+export const platformSyncLogs = mysqlTable(
+  "platform_sync_logs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("userId").notNull(),
+    productId: int("productId"),
+    connectionId: int("connectionId"),
+    /** Platform involved */
+    platform: varchar("platform", { length: 64 }).notNull(),
+    /** Action performed: 'create', 'update', 'delete', 'sync_inventory', 'sync_all' */
+    action: varchar("action", { length: 64 }).notNull(),
+    /** Status: 'success', 'failed', 'pending', 'retry' */
+    status: mysqlEnum("status", ["success", "failed", "pending", "retry"])
+      .default("pending")
+      .notNull(),
+    /** Error message if failed */
+    errorMessage: text("errorMessage"),
+    /** Number of items affected */
+    itemsAffected: int("itemsAffected").default(0),
+    /** Duration in milliseconds */
+    duration: int("duration"),
+    /** Sync details (JSON) */
+    details: json("details"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdIdx: index("user_id_idx").on(table.userId),
+    productIdIdx: index("product_id_idx").on(table.productId),
+    platformIdx: index("platform_idx").on(table.platform),
+    actionIdx: index("action_idx").on(table.action),
+    statusIdx: index("status_idx").on(table.status),
+  })
+);
+
+export type PlatformSyncLog = typeof platformSyncLogs.$inferSelect;
+export type InsertPlatformSyncLog = typeof platformSyncLogs.$inferInsert;
+
+/**
+ * Platform orders
+ * Aggregated orders from all platforms
+ */
+export const platformOrders = mysqlTable(
+  "platform_orders",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("userId").notNull(),
+    productId: int("productId"),
+    platformListingId: int("platformListingId"),
+    /** Platform slug */
+    platform: varchar("platform", { length: 64 }).notNull(),
+    /** Platform order ID */
+    platformOrderId: varchar("platformOrderId", { length: 255 }).notNull(),
+    /** Buyer username/ID on platform */
+    buyerName: varchar("buyerName", { length: 255 }),
+    /** Order status: 'pending', 'paid', 'shipped', 'delivered', 'cancelled' */
+    status: mysqlEnum("status", ["pending", "paid", "shipped", "delivered", "cancelled"])
+      .default("pending")
+      .notNull(),
+    /** Sale price */
+    price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+    /** Quantity sold */
+    quantity: int("quantity").default(1).notNull(),
+    /** Shipping address (JSON) */
+    shippingAddress: json("shippingAddress"),
+    /** Tracking number */
+    trackingNumber: varchar("trackingNumber", { length: 255 }),
+    /** When order was placed */
+    orderDate: timestamp("orderDate"),
+    /** When order was shipped */
+    shippedDate: timestamp("shippedDate"),
+    /** When order was delivered */
+    deliveredDate: timestamp("deliveredDate"),
+    /** Platform-specific metadata (JSON) */
+    metadata: json("metadata"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    userIdIdx: index("user_id_idx").on(table.userId),
+    productIdIdx: index("product_id_idx").on(table.productId),
+    platformIdx: index("platform_idx").on(table.platform),
+    statusIdx: index("status_idx").on(table.status),
+    platformOrderIdIdx: index("platform_order_id_idx").on(table.platformOrderId),
+  })
+);
+
+export type PlatformOrder = typeof platformOrders.$inferSelect;
+export type InsertPlatformOrder = typeof platformOrders.$inferInsert;
+
+/**
+ * Inventory sync queue
+ * Queue for pending inventory sync operations
+ */
+export const inventorySyncQueue = mysqlTable(
+  "inventory_sync_queue",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("userId").notNull(),
+    productId: int("productId").notNull(),
+    /** Platforms to sync to */
+    platforms: text("platforms").notNull(), // JSON array
+    /** Queue status: 'pending', 'processing', 'completed', 'failed' */
+    status: mysqlEnum("status", ["pending", "processing", "completed", "failed"])
+      .default("pending")
+      .notNull(),
+    /** Number of retry attempts */
+    retryCount: int("retryCount").default(0),
+    /** Error message if failed */
+    errorMessage: text("errorMessage"),
+    /** When this should be processed */
+    processAt: timestamp("processAt").defaultNow(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    userIdIdx: index("user_id_idx").on(table.userId),
+    statusIdx: index("status_idx").on(table.status),
+    processAtIdx: index("process_at_idx").on(table.processAt),
+  })
+);
+
+export type InventorySyncQueue = typeof inventorySyncQueue.$inferSelect;
+export type InsertInventorySyncQueue = typeof inventorySyncQueue.$inferInsert;
+
+// ============================================================================
 // ACTIVITY LOG
 // ============================================================================
 
