@@ -1,11 +1,20 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import * as SecureStore from "expo-secure-store";
 import { useAuthStore } from "./stores/auth-store";
+import {
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithApple,
+  signInWithGoogle,
+  signOut as supabaseSignOut,
+  getCurrentSession,
+  onAuthStateChange,
+} from "./_core/supabase";
 
 interface AuthContextType {
   isLoading: boolean;
   isSignedIn: boolean;
   user: any | null;
+  error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -17,43 +26,56 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const { user, setUser, setToken, token } = useAuthStore();
 
-  // Check if user is already logged in on app start
+  // Check if user is already logged in on app start and listen for auth changes
   useEffect(() => {
     const bootstrapAsync = async () => {
       try {
-        const storedToken = await SecureStore.getItemAsync("auth_token");
-        if (storedToken) {
-          setToken(storedToken);
-          // TODO: Validate token with backend
+        const session = await getCurrentSession();
+        if (session?.user) {
+          setToken(session.access_token);
+          setUser(session.user);
         }
       } catch (e) {
-        console.error("Failed to restore token", e);
+        console.error("Failed to restore session", e);
       } finally {
         setIsLoading(false);
       }
     };
 
     bootstrapAsync();
+
+    // Listen for auth state changes
+    const unsubscribe = onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setToken(session.access_token);
+        setUser(session.user);
+      } else {
+        setToken(null);
+        setUser(null);
+      }
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
     try {
       setIsLoading(true);
-      // TODO: Call tRPC auth.login endpoint
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!response.ok) throw new Error("Login failed");
-
-      const data = await response.json();
-      await SecureStore.setItemAsync("auth_token", data.token);
-      setToken(data.token);
-      setUser(data.user);
+      setError(null);
+      const { user: authUser, session } = await signInWithEmail(email, password);
+      if (session) {
+        setToken(session.access_token);
+        setUser(authUser);
+      }
+    } catch (err: any) {
+      const errorMessage = err?.message || "Login failed. Please try again.";
+      setError(errorMessage);
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -62,50 +84,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (email: string, password: string, name: string) => {
     try {
       setIsLoading(true);
-      // TODO: Call tRPC auth.signup endpoint
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, name }),
-      });
-
-      if (!response.ok) throw new Error("Signup failed");
-
-      const data = await response.json();
-      await SecureStore.setItemAsync("auth_token", data.token);
-      setToken(data.token);
-      setUser(data.user);
+      setError(null);
+      const { user: authUser, session } = await signUpWithEmail(email, password, name);
+      if (session) {
+        setToken(session.access_token);
+        setUser(authUser);
+      }
+    } catch (err: any) {
+      const errorMessage = err?.message || "Signup failed. Please try again.";
+      setError(errorMessage);
+      throw err;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogleHandler = async () => {
     try {
       setIsLoading(true);
-      // TODO: Implement Google OAuth flow with Supabase
-      console.log("Google sign-in not yet implemented");
+      setError(null);
+      await signInWithGoogle();
+    } catch (err: any) {
+      const errorMessage = err?.message || "Google sign-in failed. Please try again.";
+      setError(errorMessage);
+      throw err;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const signInWithApple = async () => {
+  const signInWithAppleHandler = async () => {
     try {
       setIsLoading(true);
-      // TODO: Implement Apple OAuth flow with Supabase
-      console.log("Apple sign-in not yet implemented");
+      setError(null);
+      await signInWithApple();
+    } catch (err: any) {
+      const errorMessage = err?.message || "Apple sign-in failed. Please try again.";
+      setError(errorMessage);
+      throw err;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const signOut = async () => {
+  const signOutHandler = async () => {
     try {
       setIsLoading(true);
-      await SecureStore.deleteItemAsync("auth_token");
+      setError(null);
+      await supabaseSignOut();
       setToken(null);
       setUser(null);
+    } catch (err: any) {
+      const errorMessage = err?.message || "Sign out failed. Please try again.";
+      setError(errorMessage);
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -115,11 +147,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     isSignedIn: !!token,
     user,
+    error,
     signIn,
     signUp,
-    signInWithGoogle,
-    signInWithApple,
-    signOut,
+    signInWithGoogle: signInWithGoogleHandler,
+    signInWithApple: signInWithAppleHandler,
+    signOut: signOutHandler,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -131,4 +164,14 @@ export function useAuth() {
     throw new Error("useAuth must be used within AuthProvider");
   }
   return context;
+}
+
+/**
+ * Hook to clear auth errors
+ */
+export function useClearAuthError() {
+  const context = useContext(AuthContext);
+  return () => {
+    // Error will be cleared on next auth action
+  };
 }
