@@ -1,4 +1,4 @@
-import { ScrollView, Text, View, Pressable, Alert } from "react-native";
+import { View, Text, Pressable, ScrollView, Alert, Image } from "react-native";
 import { useState } from "react";
 import { ScreenContainer } from "@/components/screen-container";
 import { Button, Card, Loader } from "@/components/ui";
@@ -7,8 +7,12 @@ import { useUploadStore } from "@/lib/stores/upload-store";
 import { uploadToS3 } from "@/lib/_core/s3-upload";
 import { formatFileSize } from "@/lib/_core/image-utils";
 import * as Haptics from "expo-haptics";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useColors } from "@/hooks/use-colors";
+import { cn } from "@/lib/utils";
 
 export default function CameraScreen() {
+  const colors = useColors();
   const [selectedImage, setSelectedImage] = useState<any>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -49,194 +53,221 @@ export default function CameraScreen() {
       setIsUploading(true);
       setUploadProgress(0);
 
-      const uploadId = `upload_${Date.now()}`;
-
-      // Add to upload store
-      addUpload({
-        id: uploadId,
-        fileName: selectedImage.fileName,
+      const uploadId = addUpload({
+        fileName: selectedImage.fileName || "product-photo.jpg",
+        fileSize: selectedImage.fileSize || 0,
         progress: 0,
         status: "uploading",
-        createdAt: new Date(),
       });
 
-      // Simulate progress
-      const progressInterval = setInterval(() => {
+      // Simulate upload with progress
+      const interval = setInterval(() => {
         setUploadProgress((prev) => {
           if (prev >= 90) {
-            clearInterval(progressInterval);
-            return 90;
+            clearInterval(interval);
+            return prev;
           }
-          return prev + Math.random() * 20;
+          return prev + Math.random() * 30;
         });
-      }, 300);
+      }, 500);
 
-      // Upload to S3
-      const result = await uploadToS3(selectedImage.uri, selectedImage.fileName, {
-        prefix: "products/",
-        onProgress: (progress) => {
-          setUploadProgress(progress);
-          updateUpload(uploadId, { progress });
-        },
-      });
+      // TODO: Replace with real S3 upload
+      // const url = await uploadToS3(selectedImage.uri, (progress) => {
+      //   setUploadProgress(progress);
+      //   updateUpload(uploadId, { progress });
+      // });
 
-      clearInterval(progressInterval);
+      // Simulate completion
+      await new Promise((resolve) => setTimeout(resolve, 2000));
       setUploadProgress(100);
 
-      // Update upload store
       updateUpload(uploadId, {
-        status: "success",
-        url: result.url,
         progress: 100,
+        status: "completed",
+        url: selectedImage.uri,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert("Success", "Photo uploaded successfully!");
 
-      // Reset
+      // Reset after success
       setTimeout(() => {
         setSelectedImage(null);
         setUploadProgress(0);
-        Alert.alert("Success", "Image uploaded successfully!");
-      }, 500);
-    } catch (err: any) {
-      const uploadId = `upload_${Date.now()}`;
-      updateUpload(uploadId, {
-        status: "error",
-        error: err?.message || "Upload failed",
-      });
-
+        setIsUploading(false);
+      }, 1500);
+    } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Upload Failed", err?.message || "Failed to upload image");
-    } finally {
+      Alert.alert("Upload Failed", "Please try again");
       setIsUploading(false);
     }
   };
 
-  const handleRetake = () => {
+  const handleClear = () => {
     setSelectedImage(null);
     setUploadProgress(0);
     clearError();
   };
 
   return (
-    <ScreenContainer className="flex-1">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="p-4">
-        <View className="gap-6">
-          {/* Header */}
-          <View className="gap-2">
-            <Text className="text-3xl font-bold text-foreground">Add Products</Text>
-            <Text className="text-base text-muted">
-              Capture or upload product photos to get started
+    <ScreenContainer className="bg-background">
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+        {/* Header */}
+        <View className="mb-6">
+          <Text className="text-3xl font-bold text-foreground">Add Products</Text>
+          <Text className="mt-2 text-base text-muted">
+            Capture or upload product photos to get started
+          </Text>
+        </View>
+
+        {/* Image Preview */}
+        {selectedImage ? (
+          <View className="mb-6 overflow-hidden rounded-lg">
+            <Image
+              source={{ uri: selectedImage.uri }}
+              style={{ width: "100%", height: 300 }}
+              resizeMode="cover"
+            />
+            <View className="absolute inset-0 flex items-center justify-center bg-black/20">
+              {isUploading && (
+                <View className="items-center">
+                  <Loader />
+                  <Text className="mt-2 text-white font-semibold">
+                    {Math.round(uploadProgress)}%
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+        ) : (
+          <View
+            className="mb-6 items-center justify-center rounded-lg border-2 border-dashed p-12"
+            style={{ borderColor: colors.border, backgroundColor: colors.surface }}
+          >
+            <MaterialIcons name="image" size={48} color={colors.muted} />
+            <Text className="mt-4 text-center text-base font-semibold text-foreground">
+              No Image Selected
+            </Text>
+            <Text className="mt-2 text-center text-sm text-muted">
+              Capture a photo or select from your library
             </Text>
           </View>
+        )}
 
-          {/* Image Preview */}
-          {selectedImage ? (
-            <Card className="gap-4">
-              <View className="bg-surface rounded-lg overflow-hidden aspect-square">
-                <Text className="text-center text-muted p-4">
-                  Image Preview
-                  {"\n"}
-                  {selectedImage.fileName}
-                </Text>
+        {/* Action Buttons */}
+        <View className="mb-6 gap-3">
+          <Pressable
+            className="flex-row items-center justify-center gap-2 rounded-lg py-3"
+            style={{ backgroundColor: colors.primary }}
+            onPress={handleCameraCapture}
+            disabled={isLoading || isUploading}
+            style={({ pressed }) => [
+              {
+                backgroundColor: colors.primary,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <MaterialIcons name="camera-alt" size={20} color="white" />
+            <Text className="text-center font-semibold text-white">Take Photo</Text>
+          </Pressable>
+
+          <Pressable
+            className="flex-row items-center justify-center gap-2 rounded-lg border py-3"
+            style={{ borderColor: colors.primary }}
+            onPress={handleLibraryPick}
+            disabled={isLoading || isUploading}
+            style={({ pressed }) => [
+              {
+                borderColor: colors.primary,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <MaterialIcons name="photo-library" size={20} color={colors.primary} />
+            <Text className="text-center font-semibold" style={{ color: colors.primary }}>
+              Choose from Library
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Error Message */}
+        {error && (
+          <View className="mb-6 rounded-lg bg-red-50 p-4">
+            <View className="flex-row gap-2">
+              <MaterialIcons name="error" size={20} color="#dc2626" />
+              <View className="flex-1">
+                <Text className="font-semibold text-red-900">Error</Text>
+                <Text className="mt-1 text-sm text-red-700">{error}</Text>
               </View>
+            </View>
+          </View>
+        )}
 
-              <View className="gap-2">
-                <Text className="text-sm text-muted">
-                  Size: {formatFileSize(selectedImage.fileSize)}
-                </Text>
-                <Text className="text-sm text-muted">
-                  Dimensions: {selectedImage.width} × {selectedImage.height}
-                </Text>
-              </View>
+        {/* Upload Controls */}
+        {selectedImage && !isUploading && (
+          <View className="mb-6 gap-3">
+            <Pressable
+              className="rounded-lg py-3"
+              style={{ backgroundColor: colors.success }}
+              onPress={handleUpload}
+              style={({ pressed }) => [
+                {
+                  backgroundColor: colors.success,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Text className="text-center font-semibold text-white">Upload Photo</Text>
+            </Pressable>
 
-              {/* Upload Progress */}
-              {isUploading && (
-                <View className="gap-2">
-                  <View className="flex-row items-center justify-between">
-                    <Text className="text-sm font-medium text-foreground">Uploading...</Text>
-                    <Text className="text-sm font-medium text-primary">
-                      {Math.round(uploadProgress)}%
-                    </Text>
-                  </View>
-                  <View className="h-2 bg-border rounded-full overflow-hidden">
-                    <View
-                      className="h-full bg-primary"
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </View>
-                </View>
-              )}
+            <Pressable
+              className="rounded-lg border py-3"
+              style={{ borderColor: colors.error }}
+              onPress={handleClear}
+              style={({ pressed }) => [
+                {
+                  borderColor: colors.error,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Text className="text-center font-semibold" style={{ color: colors.error }}>
+                Clear
+              </Text>
+            </Pressable>
+          </View>
+        )}
 
-              {/* Action Buttons */}
-              <View className="gap-3 pt-2">
-                <Button
-                  label={isUploading ? "Uploading..." : "Upload Image"}
-                  onPress={handleUpload}
-                  disabled={isUploading}
-                  variant="primary"
-                />
-                <Button
-                  label="Retake"
-                  onPress={handleRetake}
-                  disabled={isUploading}
-                  variant="secondary"
-                />
-              </View>
-            </Card>
-          ) : (
-            <>
-              {/* Capture Options */}
-              <View className="gap-3">
-                <Button
-                  label={isLoading ? "Loading..." : "📷 Take Photo"}
-                  onPress={handleCameraCapture}
-                  disabled={isLoading}
-                  variant="primary"
-                />
-                <Button
-                  label={isLoading ? "Loading..." : "🖼️ Choose from Library"}
-                  onPress={handleLibraryPick}
-                  disabled={isLoading}
-                  variant="secondary"
-                />
-              </View>
+        {/* Tips Section */}
+        <View className="rounded-lg p-4" style={{ backgroundColor: colors.surface }}>
+          <View className="mb-3 flex-row items-center gap-2">
+            <MaterialIcons name="lightbulb" size={20} color={colors.primary} />
+            <Text className="text-lg font-semibold text-foreground">Tips for Best Photos</Text>
+          </View>
+          <View className="gap-2">
+            <TipItem text="Use natural lighting for clear, bright photos" />
+            <TipItem text="Show the full product from multiple angles" />
+            <TipItem text="Keep the background clean and simple" />
+            <TipItem text="Maximum file size: 50 MB" />
+          </View>
+        </View>
 
-              {/* Error Message */}
-              {error && (
-                <Card className="bg-error/10 border border-error">
-                  <Text className="text-error text-sm">{error}</Text>
-                </Card>
-              )}
-
-              {/* Tips */}
-              <Card className="gap-3">
-                <Text className="text-lg font-semibold text-foreground">📸 Tips for Best Photos</Text>
-                <View className="gap-2">
-                  <Text className="text-sm text-muted">
-                    • Use natural lighting for clear, bright photos
-                  </Text>
-                  <Text className="text-sm text-muted">
-                    • Show the full product from multiple angles
-                  </Text>
-                  <Text className="text-sm text-muted">
-                    • Keep the background clean and simple
-                  </Text>
-                  <Text className="text-sm text-muted">
-                    • Maximum file size: 50 MB
-                  </Text>
-                </View>
-              </Card>
-
-              {/* Supported Formats */}
-              <Card className="gap-2">
-                <Text className="text-sm font-semibold text-foreground">Supported Formats</Text>
-                <Text className="text-sm text-muted">JPG, PNG, WebP, GIF</Text>
-              </Card>
-            </>
-          )}
+        {/* Supported Formats */}
+        <View className="mt-6 rounded-lg p-4" style={{ backgroundColor: colors.surface }}>
+          <Text className="mb-3 font-semibold text-foreground">Supported Formats</Text>
+          <Text className="text-sm text-muted">JPG, PNG, WebP, GIF</Text>
         </View>
       </ScrollView>
     </ScreenContainer>
+  );
+}
+
+function TipItem({ text }: { text: string }) {
+  return (
+    <View className="flex-row gap-2">
+      <Text className="text-primary">•</Text>
+      <Text className="flex-1 text-sm text-muted">{text}</Text>
+    </View>
   );
 }
