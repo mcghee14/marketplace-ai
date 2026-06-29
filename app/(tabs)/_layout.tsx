@@ -74,6 +74,15 @@ export default function TabLayout() {
         }}
       />
 
+      {/* Connections Tab */}
+      <Tabs.Screen
+        name="connections"
+        options={{
+          title: "Connections",
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="link" color={color} />,
+        }}
+      />
+
       {/* Profile Tab */}
       <Tabs.Screen
         name="profile"
