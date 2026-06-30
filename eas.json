@@ -17,5 +17,13 @@
         "resourceClass": "default"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "jmcgheepro14@yahoo.com",
+        "appleTeamId": "ASHKB7CFR8"
+      }
+    }
   }
 }
