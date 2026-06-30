@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export interface AuthUser {
@@ -64,7 +64,7 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: "auth-store",
-      storage: AsyncStorage,
+      storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         user: state.user,
         isAuthenticated: state.isAuthenticated,

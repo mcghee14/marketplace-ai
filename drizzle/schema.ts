@@ -763,35 +763,4 @@ export const activityLog = mysqlTable(
 export type ActivityLog = typeof activityLog.$inferSelect;
 export type InsertActivityLog = typeof activityLog.$inferInsert;
 
-// ============================================================================
-// TYPE EXPORTS
-// ============================================================================
 
-export type {
-  User,
-  InsertUser,
-  UserProfile,
-  InsertUserProfile,
-  SubscriptionTier,
-  InsertSubscriptionTier,
-  Subscription,
-  InsertSubscription,
-  Product,
-  InsertProduct,
-  ProductPhoto,
-  InsertProductPhoto,
-  Marketplace,
-  InsertMarketplace,
-  Listing,
-  InsertListing,
-  PricingHistory,
-  InsertPricingHistory,
-  AnalyticsEvent,
-  InsertAnalyticsEvent,
-  Export,
-  InsertExport,
-  ApiKey,
-  InsertApiKey,
-  ActivityLog,
-  InsertActivityLog,
-};

@@ -16,8 +16,6 @@ export default function SettingsScreen() {
     setNotificationsEnabled,
     analyticsEnabled,
     setAnalyticsEnabled,
-    dataCollectionEnabled,
-    setDataCollectionEnabled,
   } = usePreferencesStore();
 
   const [selectedLanguage, setSelectedLanguage] = useState(language);
@@ -134,8 +132,8 @@ export default function SettingsScreen() {
               label="Data Collection"
               description="Allow collection for personalization"
               isToggle
-              value={dataCollectionEnabled}
-              onToggle={setDataCollectionEnabled}
+              value={analyticsEnabled}
+              onToggle={setAnalyticsEnabled}
             />
             <View className="border-t border-border" />
             <SettingRow

@@ -1,4 +1,4 @@
-import { ScrollView, View, Text, Image, Pressable } from "react-native";
+import { ScrollView, View, Text, Image, Pressable, Alert } from "react-native";
 import { ScreenContainer } from "@/components/screen-container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,9 +6,34 @@ import { SettingsSection } from "@/components/ui/settings-section";
 import { SettingRow } from "@/components/ui/setting-row";
 import { useColors } from "@/hooks/use-colors";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useSupabaseAuth } from "@/hooks/use-supabase-auth";
+import { useRouter } from "expo-router";
+import { useEffect } from "react";
 
 export default function ProfileScreen() {
   const colors = useColors();
+  const router = useRouter();
+  const { user, loading, signOut } = useSupabaseAuth();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace("/auth/login");
+    }
+  }, [user, loading]);
+
+  const handleSignOut = async () => {
+    Alert.alert("Sign Out", "Are you sure you want to sign out?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign Out",
+        style: "destructive",
+        onPress: async () => {
+          await signOut();
+          router.replace("/auth/login");
+        },
+      },
+    ]);
+  };
 
   return (
     <ScreenContainer className="p-0">
@@ -23,8 +48,8 @@ export default function ProfileScreen() {
 
             {/* User Info */}
             <View className="items-center gap-1">
-              <Text className="text-2xl font-bold text-foreground">John Doe</Text>
-              <Text className="text-sm text-muted">john@example.com</Text>
+              <Text className="text-2xl font-bold text-foreground">{user?.email?.split('@')[0] || 'User'}</Text>
+              <Text className="text-sm text-muted">{user?.email}</Text>
             </View>
 
             {/* Edit Profile Button */}
@@ -148,7 +173,7 @@ export default function ProfileScreen() {
           </SettingsSection>
 
           {/* Logout Button */}
-          <Button variant="secondary" size="lg" className="mt-4">
+          <Button variant="secondary" size="lg" className="mt-4" onPress={handleSignOut}>
             Sign Out
           </Button>
 

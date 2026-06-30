@@ -1,8 +1,10 @@
 {
+  "projectId": "CHnAh9qiykZWgHp9JEgVGD",
   "build": {
     "preview": {
       "ios": {
-        "resourceClass": "default"
+        "resourceClass": "default",
+        "simulator": false
       }
     },
     "production": {
@@ -14,10 +16,7 @@
   "submit": {
     "production": {
       "ios": {
-        "appleId": "YOUR_APPLE_ID@example.com",
-        "appleIdPassword": "@keychain:APPLE_ID_PASSWORD",
-        "ascAppId": "YOUR_ASC_APP_ID",
-        "appleTeamId": "YOUR_TEAM_ID"
+        "testFlightEnabled": true
       }
     }
   }

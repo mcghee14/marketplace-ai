@@ -26,9 +26,9 @@ const PLATFORM_COLORS: Record<PlatformType, string> = {
 };
 
 const PLATFORM_ICONS: Record<PlatformType, string> = {
-  ebay: "shopping-cart",
-  etsy: "shopping-bag",
-  mercari: "local-mall",
+  ebay: "shopping_cart",
+  etsy: "shopping_bag",
+  mercari: "local_mall",
   poshmark: "favorite",
   vinted: "store",
 };
@@ -172,7 +172,6 @@ export function PlatformConnectionCard({
         ) : (
           <Pressable
             className="flex-1 rounded-lg py-2"
-            style={{ backgroundColor: colors.primary }}
             onPress={onConnect}
             disabled={isLoading}
             style={({ pressed }) => [

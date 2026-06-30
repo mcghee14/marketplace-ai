@@ -128,7 +128,7 @@ export function useCameraPicker(options: CameraPickerOptions = {}) {
       const validation = validateImage(fileName, fileSize, options.maxSizeMB || 50);
 
       if (!validation.valid) {
-        setError(validation.error);
+        setError(validation.error || "Image validation failed");
         return null;
       }
 

@@ -314,7 +314,6 @@ export class PlatformApiRequest {
     const options: RequestInit = {
       method: this.method,
       headers: this.headers,
-      timeout: this.timeout,
     };
 
     if (this.body) {

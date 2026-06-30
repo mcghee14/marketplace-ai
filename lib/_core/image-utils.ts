@@ -1,5 +1,5 @@
 import * as ImageManipulator from "expo-image-manipulator";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 
 /**
@@ -144,7 +144,10 @@ function calculateDimensions(
 export async function getFileSize(fileUri: string): Promise<number> {
   try {
     const fileInfo = await FileSystem.getInfoAsync(fileUri);
-    return fileInfo.size || 0;
+    if (fileInfo.exists && 'size' in fileInfo) {
+      return (fileInfo as any).size || 0;
+    }
+    return 0;
   } catch (error) {
     console.error("Failed to get file size:", error);
     return 0;

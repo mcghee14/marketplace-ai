@@ -27,7 +27,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user, setUser, setToken, token } = useAuthStore();
+  const { user, setUser } = useAuthStore();
 
   // Check if user is already logged in on app start and listen for auth changes
   useEffect(() => {
@@ -35,8 +35,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const session = await getCurrentSession();
         if (session?.user) {
-          setToken(session.access_token);
-          setUser(session.user);
+          // Token is stored in Supabase session
+          setUser(session.user as any);
         }
       } catch (e) {
         console.error("Failed to restore session", e);
@@ -50,10 +50,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth state changes
     const unsubscribe = onAuthStateChange((event, session) => {
       if (session?.user) {
-        setToken(session.access_token);
-        setUser(session.user);
+        setUser(session.user as any);
       } else {
-        setToken(null);
         setUser(null);
       }
     });
@@ -69,8 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       const { user: authUser, session } = await signInWithEmail(email, password);
       if (session) {
-        setToken(session.access_token);
-        setUser(authUser);
+        setUser(authUser as any);
       }
     } catch (err: any) {
       const errorMessage = err?.message || "Login failed. Please try again.";
@@ -87,8 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       const { user: authUser, session } = await signUpWithEmail(email, password, name);
       if (session) {
-        setToken(session.access_token);
-        setUser(authUser);
+        setUser(authUser as any);
       }
     } catch (err: any) {
       const errorMessage = err?.message || "Signup failed. Please try again.";
@@ -132,7 +128,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(true);
       setError(null);
       await supabaseSignOut();
-      setToken(null);
       setUser(null);
     } catch (err: any) {
       const errorMessage = err?.message || "Sign out failed. Please try again.";
@@ -145,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value = {
     isLoading,
-    isSignedIn: !!token,
+    isSignedIn: !!user,
     user,
     error,
     signIn,

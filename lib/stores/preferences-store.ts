@@ -43,7 +43,7 @@ export const usePreferencesStore = create<PreferencesStore>()(
     }),
     {
       name: "preferences-store",
-      storage: AsyncStorage,
+      storage: createJSONStorage(() => AsyncStorage),
     }
   )
 );
