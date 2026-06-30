@@ -28,12 +28,18 @@
 
 ### Auth Screens
 - [x] Create login screen with email/password
-- [ ] Create signup screen with validation
-- [ ] Create OAuth button components
+- [x] Create signup screen with validation
+- [x] Create OAuth button components
 - [ ] Create password reset flow
-- [ ] Create email verification screen
+- [x] Create email verification screen
 - [x] Add loading states and error messages
 - [ ] Test on native and web
+
+### Onboarding
+- [x] Create welcome/onboarding flow
+- [x] Add smooth transitions and animations
+- [x] Create dashboard transition component
+- [ ] Test onboarding flow end-to-end
 
 ---
 
