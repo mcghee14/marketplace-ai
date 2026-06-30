@@ -4,18 +4,17 @@
       "ios": {
         "resourceClass": "default",
         "simulator": false
+      },
+      "android": {
+        "resourceClass": "default"
       }
     },
     "production": {
       "ios": {
         "resourceClass": "default"
-      }
-    }
-  },
-  "submit": {
-    "production": {
-      "ios": {
-        "testFlightEnabled": true
+      },
+      "android": {
+        "resourceClass": "default"
       }
     }
   }
