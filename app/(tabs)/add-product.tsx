@@ -10,6 +10,7 @@ import {
   Image,
   FlatList,
   Pressable,
+  Platform,
 } from 'react-native';
 import { ScreenContainer } from '@/components/screen-container';
 import { useRouter } from 'expo-router';
@@ -17,7 +18,6 @@ import { useColors } from '@/hooks/use-colors';
 import { useProducts } from '@/hooks/use-products';
 import { useProductPhotos } from '@/hooks/use-product-photos';
 import * as ImagePicker from 'expo-image-picker';
-import { Platform } from 'react-native';
 
 const CATEGORIES = [
   'Electronics',
@@ -54,6 +54,14 @@ export default function AddProductScreen() {
 
   const pickImage = async () => {
     try {
+      if (Platform.OS !== 'web') {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Permission Denied', 'Camera roll permission is required');
+          return;
+        }
+      }
+
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
@@ -71,6 +79,14 @@ export default function AddProductScreen() {
 
   const takePhoto = async () => {
     try {
+      if (Platform.OS !== 'web') {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Permission Denied', 'Camera permission is required');
+          return;
+        }
+      }
+
       const result = await ImagePicker.launchCameraAsync({
         allowsEditing: true,
         aspect: [4, 3],
@@ -136,8 +152,7 @@ export default function AddProductScreen() {
           text: 'OK',
           onPress: () => {
             router.push({
-              pathname: '/(tabs)/inventory',
-              params: { productId },
+              pathname: '/(tabs)/inventory-dashboard',
             });
           },
         },
