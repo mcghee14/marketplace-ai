@@ -1,10 +1,14 @@
-import { View, Text, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Image, Alert, ActivityIndicator, Platform } from 'react-native';
 import { ScreenContainer } from '@/components/screen-container';
 import { useSupabaseUpload } from '@/hooks/use-supabase-upload';
 import { useSupabaseProducts } from '@/hooks/use-supabase-products';
 import { useSupabaseAuth } from '@/hooks/use-supabase-auth';
-import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
+
+let ImagePicker: any = null;
+if (Platform.OS !== 'web') {
+  ImagePicker = require('expo-image-picker');
+}
 
 export default function CameraSupabaseScreen() {
   const { user } = useSupabaseAuth();
@@ -27,10 +31,14 @@ export default function CameraSupabaseScreen() {
   };
 
   const takePhoto = async () => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission required', 'Camera permission is required');
-      return;
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission required', 'Camera permission is required');
+        return;
+      }
+    } catch (err) {
+      // Permission request not available on web, continue anyway
     }
 
     const result = await ImagePicker.launchCameraAsync({

@@ -41,7 +41,6 @@ const env = {
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
-  projectId: "CHnAh9qiykZWgHp9JEgVGD",
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -125,6 +124,11 @@ const config: ExpoConfig = {
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
+  },
+  extra: {
+    eas: {
+      projectId: "CHnAh9qiykZWgHp9JEgVGD",
+    },
   },
 };
 

@@ -38,14 +38,16 @@ export default function TabLayout() {
         }}
       />
 
-      {/* Camera Tab */}
-      <Tabs.Screen
-        name="camera"
-        options={{
-          title: "Camera",
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="camera.fill" color={color} />,
-        }}
-      />
+      {/* Camera Tab - Hidden on web */}
+      {Platform.OS !== 'web' && (
+        <Tabs.Screen
+          name="camera"
+          options={{
+            title: "Camera",
+            tabBarIcon: ({ color }) => <IconSymbol size={28} name="camera.fill" color={color} />,
+          }}
+        />
+      )}
 
       {/* Inventory Tab */}
       <Tabs.Screen
