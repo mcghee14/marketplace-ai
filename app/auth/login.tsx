@@ -1,37 +1,65 @@
-import { ScrollView, View, Text, Pressable } from "react-native";
+import { ScrollView, View, Text, Pressable, TextInput, ActivityIndicator, Alert } from "react-native";
 import { ScreenContainer } from "@/components/screen-container";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useState } from "react";
 import { useRouter } from "expo-router";
 import { useColors } from "@/hooks/use-colors";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useSupabaseAuthV2 } from "@/hooks/use-supabase-auth-v2";
 
 export default function LoginScreen() {
   const router = useRouter();
   const colors = useColors();
+  const { signInWithEmail, signInWithApple, signInWithGoogle, loading, error: authError } = useSupabaseAuthV2();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [localError, setLocalError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  const validateForm = () => {
+    if (!email.trim()) {
+      setLocalError("Email is required");
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setLocalError("Please enter a valid email");
+      return false;
+    }
+    if (!password) {
+      setLocalError("Password is required");
+      return false;
+    }
+    if (password.length < 6) {
+      setLocalError("Password must be at least 6 characters");
+      return false;
+    }
+    return true;
+  };
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      setError("Please fill in all fields");
-      return;
-    }
+    setLocalError("");
+    if (!validateForm()) return;
 
-    setIsLoading(true);
-    try {
-      // TODO: Call auth.signIn(email, password)
-      console.log("Login with:", email, password);
-      // Simulate successful login
+    const result = await signInWithEmail(email, password);
+    if (!result.success) {
+      setLocalError(result.error || "Sign in failed");
+      Alert.alert("Sign In Failed", result.error || "Please try again");
+    } else {
       router.replace("/(tabs)");
-    } catch (err) {
-      setError("Login failed. Please try again.");
-    } finally {
-      setIsLoading(false);
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    setLocalError("");
+    const result = await signInWithApple();
+    if (!result.success) {
+      Alert.alert("Sign In Failed", result.error || "Please try again");
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLocalError("");
+    const result = await signInWithGoogle();
+    if (!result.success) {
+      Alert.alert("Sign In Failed", result.error || "Please try again");
     }
   };
 
@@ -47,43 +75,61 @@ export default function LoginScreen() {
 
           {/* Form */}
           <View className="gap-4">
-            {error && (
-              <Card className="bg-error/10 border-error/20">
-                <Text className="text-sm text-error">{error}</Text>
-              </Card>
+            {(localError || authError) && (
+              <View className="bg-error/10 rounded-lg p-3 border border-error">
+                <Text className="text-error text-sm">{localError || authError}</Text>
+              </View>
             )}
 
-            <Input
-              label="Email"
-              placeholder="you@example.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              editable={!isLoading}
-            />
+            <View className="gap-2">
+              <Text className="text-sm font-semibold text-foreground">Email</Text>
+              <View className="bg-surface rounded-lg border border-border px-4 py-3">
+                <TextInput
+                  placeholder="you@example.com"
+                  placeholderTextColor={colors.muted}
+                  value={email}
+                  onChangeText={setEmail}
+                  editable={!loading}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  className="text-foreground text-base"
+                />
+              </View>
+            </View>
 
-            <Input
-              label="Password"
-              placeholder="••••••••"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              editable={!isLoading}
-            />
+            <View className="gap-2">
+              <Text className="text-sm font-semibold text-foreground">Password</Text>
+              <View className="bg-surface rounded-lg border border-border px-4 py-3 flex-row items-center justify-between">
+                <TextInput
+                  placeholder="Enter your password"
+                  placeholderTextColor={colors.muted}
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!loading}
+                  secureTextEntry={!showPassword}
+                  className="flex-1 text-foreground text-base"
+                />
+                <Pressable onPress={() => setShowPassword(!showPassword)}>
+                  <Text className="text-primary text-sm">{showPassword ? "Hide" : "Show"}</Text>
+                </Pressable>
+              </View>
+            </View>
 
             <Pressable onPress={() => router.push("/auth/forgot-password")}>
-              <Text className="text-sm text-primary font-medium">Forgot password?</Text>
+              <Text className="text-primary text-sm font-semibold">Forgot password?</Text>
             </Pressable>
 
-            <Button
-              size="lg"
+            <Pressable
+              className="bg-primary rounded-lg p-4 items-center mt-4"
               onPress={handleLogin}
-              disabled={isLoading}
-              isLoading={isLoading}
-              className="mt-4"
+              disabled={loading}
             >
-              Sign In
-            </Button>
+              {loading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text className="text-background font-semibold text-base">Sign In</Text>
+              )}
+            </Pressable>
           </View>
 
           {/* Divider */}
@@ -96,24 +142,26 @@ export default function LoginScreen() {
           {/* OAuth Buttons */}
           <View className="gap-3">
             <Pressable
-              style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+              onPress={handleGoogleSignIn}
+              disabled={loading}
               className="flex-row items-center justify-center gap-2 border border-border rounded-lg py-3"
+              style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
             >
-              <IconSymbol name="paperplane.fill" size={20} color={colors.foreground} />
-              <Text className="font-semibold text-foreground">Continue with Google</Text>
+              <Text className="font-semibold text-foreground">🔍 Sign in with Google</Text>
             </Pressable>
 
             <Pressable
-              style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+              onPress={handleAppleSignIn}
+              disabled={loading}
               className="flex-row items-center justify-center gap-2 border border-border rounded-lg py-3"
+              style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
             >
-              <IconSymbol name="paperplane.fill" size={20} color={colors.foreground} />
-              <Text className="font-semibold text-foreground">Continue with Apple</Text>
+              <Text className="font-semibold text-foreground">🍎 Sign in with Apple</Text>
             </Pressable>
           </View>
 
           {/* Signup Link */}
-          <View className="flex-row items-center justify-center gap-1">
+          <View className="flex-row items-center justify-center gap-1 pb-8">
             <Text className="text-sm text-muted">Don't have an account?</Text>
             <Pressable onPress={() => router.push("/auth/signup")}>
               <Text className="text-sm text-primary font-semibold">Sign up</Text>
