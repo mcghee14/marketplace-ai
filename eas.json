@@ -11,19 +11,12 @@
     },
     "production": {
       "ios": {
-        "resourceClass": "default"
+        "resourceClass": "default",
+        "distribution": "app-store",
+        "schemeBuildConfiguration": "Release"
       },
       "android": {
         "resourceClass": "default"
-      }
-    }
-  },
-  "submit": {
-    "production": {
-      "ios": {
-        "appleId": "jmcgheepro14@yahoo.com",
-        "ascAppId": "6785359709",
-        "appleTeamId": "ASHKB7CFR8"
       }
     }
   }
