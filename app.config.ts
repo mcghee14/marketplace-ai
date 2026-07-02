@@ -39,6 +39,7 @@ const env = {
 };
 
 const config: ExpoConfig = {
+  projectId: "e73f2979-ff21-4c79-9d0d-8ca648100014",
   name: env.appName,
   slug: env.appSlug,
   version: "1.0.0",
@@ -125,11 +126,7 @@ const config: ExpoConfig = {
     typedRoutes: true,
     reactCompiler: true,
   },
-  extra: {
-    eas: {
-      projectId: "CHnAh9qiykZWgHp9JEgVGD",
-    },
-  },
+
 };
 
 export default config;
